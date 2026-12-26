@@ -10,16 +10,25 @@ import uvicorn
 from docx import Document
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 app = FastAPI(title="DocLens")
 ROOT = Path(__file__).parent
+DIST = ROOT / "frontend" / "dist"
+
+# The API also runs standalone while Vite serves the UI in development.
+if (DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
 
 @app.get("/")
 def home():
-    return FileResponse(ROOT / "index.html")
+    if not (DIST / "index.html").is_file():
+        raise HTTPException(503, "Build the React app in frontend with npm ci and npm run build, "
+                                 "then restart FastAPI. For development use the Vite URL.")
+    return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/sample")

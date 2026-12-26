@@ -23,7 +23,7 @@ This example shows why wording matters. The score measures similarity for one qu
 
 ## Quick start
 
-Use **Python 3.11 or 3.12** and Git. The web interface runs directly from FastAPI. No frontend build or paid API key is required.
+Use **Python 3.11 or 3.12**, **Node.js 22.12+** with npm, and Git. Vite builds the React frontend. FastAPI serves both the built app and the API on one local port. No paid API key is required.
 
 ```sh
 git clone https://github.com/PrajwalPV19/DocLens.git
@@ -31,6 +31,17 @@ cd DocLens
 ```
 
 If you downloaded a ZIP, extract it and open a terminal in the folder containing `app.py` instead.
+
+### Build the interface
+
+From the repository root, run these commands once after cloning and again when the frontend dependencies or source change.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Start the backend using the instructions for your operating system below.
 
 ### Windows PowerShell
 
@@ -57,12 +68,16 @@ python app.py
 
 Open [DocLens](http://127.0.0.1:8000) in your browser. Press **Ctrl+C** in the terminal to stop the server.
 
+### Frontend development
+
+For live updates, keep FastAPI running on port 8000 and run `npm --prefix frontend run dev` from the project root in a second terminal. Open the URL printed by Vite. The [Vite proxy](frontend/vite.config.js) forwards `/sample` and `/ask` to FastAPI. The built interface at port 8000 changes only after a new build.
+
 ## Try the demo
 
-1. Click **Try a sample** and uncheck **Generate with Ollama**. Leave **Semantic** selected.
-2. Press **Ask**. The first semantic search downloads [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). Open **View evidence** and find the sensor measurements.
-3. Change the question to *Which device senses a motorcycle leaning?* Run it once with **Semantic** and once with **Keyword**. Compare the two entries under **Recent questions**.
-4. Upload your own documents. For PDFs, the evidence includes the page number. DOCX and TXT results use passage numbers.
+1. Open **Settings** (sliders at the top right), turn off **Generate answers with Ollama**, then close the dialog. Choose **Try a sample document** and keep **Semantic** selected.
+2. Press **Enter** or click the up arrow. The first semantic search downloads [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). Find the sensor measurements in the expanded passage under **Sources**.
+3. Change the question to *Which device senses a motorcycle leaning?* Run it once with **Semantic** and once with **Keyword**. Open **History** to compare the saved results.
+4. Click **New question** to remove the sample, then drag documents onto the page or select **Attach files**. For PDFs, the evidence includes the page number. DOCX and TXT results use passage numbers.
 
 ### Generate an answer locally
 
@@ -72,7 +87,7 @@ Install [Ollama](https://ollama.com/download), start it and run this command in 
 ollama pull qwen2.5:3b
 ```
 
-Enable **Generate with Ollama** and try the original sample question, *What does the MPU-6050 sensor measure?* Look for a **Generated answer** that cites `[1]`. Open the evidence to check both measurements.
+In **Settings**, enable **Generate answers with Ollama** and try the original sample question, *What does the MPU-6050 sensor measure?* Look for a **Generated answer** that cites `[1]`. Click the citation to expand its source and check both measurements.
 
 If Ollama is unavailable or the answer has missing or out-of-range citation numbers, DocLens displays the retrieved passages with a status message. Citation checks verify the reference numbers. You still need to check whether the passages support each claim.
 
@@ -95,6 +110,7 @@ flowchart TD
 
 | Stage | Implementation | Design choice |
 | --- | --- | --- |
+| Interface | [React and Vite](frontend/src/App.jsx) | Add or drop files, switch search modes, open citations and revisit recent questions in the same tab. |
 | Extraction | [app.py](app.py) · pypdf and python-docx | Keep PDF pages separate. Read DOCX paragraphs and table text, and decode TXT as UTF-8. |
 | Chunking | `chunks()` | Use 160-word windows with 30 words of overlap to preserve context near boundaries. |
 | Semantic search | [semantic.py](semantic.py) · Sentence Transformers and FAISS | Normalize 384-dimensional vectors. Exact inner-product search with `IndexFlatIP` then ranks by cosine similarity. Keep scores ≥ 0.25. |
@@ -127,18 +143,21 @@ The response includes `engine`, `indexed`, `mode`, `answer` and `sources`. Each 
 Run the following in the project virtual environment. On Windows, replace `python` with `.\.venv\Scripts\python.exe` if the environment is inactive.
 
 ```sh
+npm --prefix frontend test
 python -m unittest -v
 python check_model.py
 ```
 
+- [Frontend tests](frontend/documents.test.js) check file selection, size and count limits, request fields and history compatibility.
 - [test_app.py](test_app.py) covers extraction, overlap, ranking, empty results, citation handling, index reuse and an unavailable search engine. The suite uses test doubles for embeddings and LLM output.
 - [check_model.py](check_model.py) runs MiniLM and FAISS on two documents. It checks that a question about a car retrieves the passage about an automobile ahead of a weather report.
-- To check live generation, follow [Generate an answer locally](#generate-an-answer-locally). Neither automated command requires Ollama.
+- To check live generation, follow [Generate an answer locally](#generate-an-answer-locally). All automated checks work without Ollama.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
+| Home page returns 503 | Run `npm --prefix frontend ci` and `npm --prefix frontend run build` from the repository root, then restart FastAPI. |
 | Semantic search unavailable | Confirm the dependencies installed and the first model download completed. Set `DOCLENS_MODEL` to a local Sentence Transformers model folder before starting the server, or select Keyword. |
 | Local model unavailable | Confirm Ollama is running at `127.0.0.1:11434` and run `ollama list`. To use another installed model, set `OLLAMA_MODEL` to its exact name and restart DocLens. |
 | A scanned PDF returns no readable text | Run OCR first. Only pages with extractable text contribute passages. |
