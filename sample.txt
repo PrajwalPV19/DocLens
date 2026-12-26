@@ -1,0 +1,4 @@
+RoadWatch | Prototype design notes
+The ESP32-S3 camera captures road images. The detector identifies potholes and speed bumps. Three LEDs indicate whether a hazard is on the left, in the centre or on the right.
+
+The MPU-6050 sensor measures acceleration and angular velocity. The prototype uses these readings to estimate vehicle tilt. The test plan includes measuring false alarms on uneven roads.
