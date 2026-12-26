@@ -1,6 +1,6 @@
 # DocLens
 
-**Ask a question about your files, then check the passage behind the answer.** DocLens is a local retrieval-augmented generation (RAG) app for PDF, DOCX and TXT documents. Compare semantic search with keyword search, or use a local language model to turn the retrieved passages into an answer with numbered citations.
+**Ask a question about your files, then check the passage behind the answer.** DocLens is a retrieval-augmented generation (RAG) app for PDF, DOCX and TXT documents. Compare semantic search with keyword search, or use Groq or local Ollama to turn the retrieved passages into an answer with numbered citations.
 
 [Quick start](#quick-start) · [Try the demo](#try-the-demo) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests) · [Troubleshooting](#troubleshooting)
 
@@ -23,7 +23,7 @@ This example shows why wording matters. The score measures similarity for one qu
 
 ## Quick start
 
-Use **Python 3.11 or 3.12**, **Node.js 22.12+** with npm, and Git. Vite builds the React frontend. FastAPI serves both the built app and the API on one local port. No paid API key is required.
+Use **Python 3.11 or 3.12**, **Node.js 22.12+** with npm, and Git. Vite builds the React frontend. FastAPI serves both the built app and the API on one local port. Search and local Ollama require no API key. [Groq](#generate-with-groq) is optional.
 
 ```sh
 git clone https://github.com/PrajwalPV19/DocLens.git
@@ -70,14 +70,25 @@ Open [DocLens](http://127.0.0.1:8000) in your browser. Press **Ctrl+C** in the t
 
 ### Frontend development
 
-For live updates, keep FastAPI running on port 8000 and run `npm --prefix frontend run dev` from the project root in a second terminal. Open the URL printed by Vite. The [Vite proxy](frontend/vite.config.js) forwards `/sample` and `/ask` to FastAPI. The built interface at port 8000 changes only after a new build.
+For live updates, keep FastAPI running on port 8000 and run `npm --prefix frontend run dev` from the project root in a second terminal. Open the URL printed by Vite. The [Vite proxy](frontend/vite.config.js) forwards `/sample`, `/config` and `/ask` to FastAPI. The built interface at port 8000 changes only after a new build.
 
 ## Try the demo
 
-1. Open **Settings** (sliders at the top right), turn off **Generate answers with Ollama**, then close the dialog. Choose **Try a sample document** and keep **Semantic** selected.
+1. Choose **Try a sample document** and keep **Semantic** selected. The browser starts in **Search only** mode on each page load.
 2. Press **Enter** or click the up arrow. The first semantic search downloads [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). Find the sensor measurements in the expanded passage under **Sources**.
 3. Change the question to *Which device senses a motorcycle leaning?* Run it once with **Semantic** and once with **Keyword**. Open **History** to compare the saved results.
 4. Click **New question** to remove the sample, then drag documents onto the page or select **Attach files**. For PDFs, the evidence includes the page number. DOCX and TXT results use passage numbers.
+
+### Generate with Groq
+
+1. Create a private key in [Groq Console](https://console.groq.com/keys). Revoke any key previously shared in chat or committed to source control.
+2. Copy [`.env.example`](.env.example) to `.env` **next to `app.py`**. In PowerShell, run `Copy-Item .env.example .env` once if you do not already have a file. Open `.env` in your editor and set `GROQ_API_KEY`. Leave `GROQ_MODEL=openai/gpt-oss-20b` or choose another [supported chat model](https://console.groq.com/docs/models).
+3. Restart FastAPI and refresh DocLens. Open **Settings → Answer mode → Groq · Cloud**. Close settings and select **Try a sample document**. Submit the question, look for **Generated answer · Groq** and expand citation `[1]`.
+4. Switch back to **Search only** or **Ollama · Local** before asking questions about documents you want to keep local.
+
+**Data flow.** Groq mode sends the current question and up to four retrieved passages to Groq. For a short document that may include all its text. FastAPI sends no file metadata or previous questions to Groq. The browser gets a configuration flag from `GET /config`. The API key stays on the backend.
+
+**Hosting.** Use your host’s private backend environment variables for the key. Keep it out of `frontend/`, any `VITE_*` variable, Git and Docker images. The current server is intended for personal use. Before exposing it publicly, add authentication, request limits and user isolation to control access to your Groq quota and uploaded documents.
 
 ### Generate an answer locally
 
@@ -87,9 +98,9 @@ Install [Ollama](https://ollama.com/download), start it and run this command in 
 ollama pull qwen2.5:3b
 ```
 
-In **Settings**, enable **Generate answers with Ollama** and try the original sample question, *What does the MPU-6050 sensor measure?* Look for a **Generated answer** that cites `[1]`. Click the citation to expand its source and check both measurements.
+Select **Settings → Answer mode → Ollama · Local** and try the original sample question, *What does the MPU-6050 sensor measure?* Look for a **Generated answer** that cites `[1]`. Click the citation to expand its source and check both measurements.
 
-If Ollama is unavailable or the answer has missing or out-of-range citation numbers, DocLens displays the retrieved passages with a status message. Citation checks verify the reference numbers. You still need to check whether the passages support each claim.
+If the selected provider is unavailable or the answer has missing or out-of-range citation numbers, DocLens displays the retrieved passages with a status message. Citation checks verify the reference numbers. You still need to check whether the passages support each claim.
 
 ## How it works
 
@@ -103,7 +114,7 @@ flowchart TD
     S --> R["Up to four passages from the selected method"]
     K --> R
     R --> E["Evidence with source locations"]
-    R --> L["Optional generation with Ollama"]
+    R --> L["Optional generation with Groq or Ollama"]
     L --> C["Check citation numbers"]
     C --> A["Cited answer or search status"]
 ```
@@ -115,7 +126,7 @@ flowchart TD
 | Chunking | `chunks()` | Use 160-word windows with 30 words of overlap to preserve context near boundaries. |
 | Semantic search | [semantic.py](semantic.py) · Sentence Transformers and FAISS | Normalize 384-dimensional vectors. Exact inner-product search with `IndexFlatIP` then ranks by cosine similarity. Keep scores ≥ 0.25. |
 | Keyword search | `retrieve()` · scikit-learn | Rank by TF-IDF cosine similarity over single words and adjacent word pairs. Keep positive scores. |
-| Generation | `generate()` · HTTPX and Ollama | Send the current question and numbered evidence to the local model. Skip generation when no passages qualify. |
+| Generation | `generate()` · HTTPX | Send the current question and numbered evidence to the selected model. Skip generation when no passages qualify. |
 
 Each request selects **one** retrieval method. The semantic index cache reuses the two most recent passage collections, which avoids recomputing document embeddings on repeated questions. The app still uploads and parses the files with each request.
 
@@ -134,7 +145,10 @@ In Windows PowerShell, use `curl.exe` in place of `curl`.
 | `files` | 1–5 files, up to 5 MB each and 2,000 passages total | Required |
 | `question` | Nonblank text, up to 500 characters | Required |
 | `engine` | `semantic` or `keyword` | `semantic` |
-| `use_model` | `true` or `false` | `true` |
+| `use_model` | `true` or `false` | `true` for API clients. The UI initially sends `false`. |
+| `provider` | `groq` or `ollama`, used only with generation enabled | `ollama` |
+
+For a Groq request, replace `-F "use_model=false"` with `-F "use_model=true" -F "provider=groq"`. Never include your key in a browser request.
 
 The response includes `engine`, `indexed`, `mode`, `answer` and `sources`. Each source has `file`, `page`, `section` and `text`. Semantic results also include `similarity`. A citation such as `[2]` refers to the second item in `sources`, which may come from any page.
 
@@ -151,7 +165,8 @@ python check_model.py
 - [Frontend tests](frontend/documents.test.js) check file selection, size and count limits, request fields and history compatibility.
 - [test_app.py](test_app.py) covers extraction, overlap, ranking, empty results, citation handling, index reuse and an unavailable search engine. The suite uses test doubles for embeddings and LLM output.
 - [check_model.py](check_model.py) runs MiniLM and FAISS on two documents. It checks that a question about a car retrieves the passage about an automobile ahead of a weather report.
-- To check live generation, follow [Generate an answer locally](#generate-an-answer-locally). All automated checks work without Ollama.
+- [test_groq.py](test_groq.py) simulates provider responses and checks authentication errors, rate limits, source selection, citation validation and missing credentials. Tests use no live key.
+- For a live check, follow [Generate with Groq](#generate-with-groq) or [Generate an answer locally](#generate-an-answer-locally).
 
 ## Troubleshooting
 
@@ -159,6 +174,7 @@ python check_model.py
 | --- | --- |
 | Home page returns 503 | Run `npm --prefix frontend ci` and `npm --prefix frontend run build` from the repository root, then restart FastAPI. |
 | Semantic search unavailable | Confirm the dependencies installed and the first model download completed. Set `DOCLENS_MODEL` to a local Sentence Transformers model folder before starting the server, or select Keyword. |
+| Groq unavailable or disabled | Confirm `GROQ_API_KEY` is set in the backend environment. Restart the server and refresh. If access is denied, check the key and model permissions. If rate limited, wait or switch to Search only. |
 | Local model unavailable | Confirm Ollama is running at `127.0.0.1:11434` and run `ollama list`. To use another installed model, set `OLLAMA_MODEL` to its exact name and restart DocLens. |
 | A scanned PDF returns no readable text | Run OCR first. Only pages with extractable text contribute passages. |
 | A relevant passage is missing | Try the other search method. The semantic cutoff is a heuristic, and the encoder can truncate long token sequences. |

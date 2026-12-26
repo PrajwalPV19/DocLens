@@ -23,11 +23,12 @@ test('enforces the five-file limit across multiple selections', () => {
 })
 
 test('sends repeated files and explicit retrieval options to FastAPI', () => {
-  const data = makeRequest([doc('a.pdf'), doc('b.txt')], '  Which sensor?  ', 'keyword', false)
+  const data = makeRequest([doc('a.pdf'), doc('b.txt')], '  Which sensor?  ', 'keyword', 'search')
   assert.deepEqual(data.getAll('files').map(f => f.name), ['a.pdf', 'b.txt'])
   assert.equal(data.get('engine'), 'keyword')
   assert.equal(data.get('use_model'), 'false')
   assert.equal(data.get('question'), 'Which sensor?')
+  assert.equal(data.has('provider'), false)
 })
 
 test('loads previous DocLens turns, caps history and tolerates malformed data', t => {
@@ -42,4 +43,13 @@ test('loads previous DocLens turns, caps history and tolerates malformed data', 
   assert.equal(loadHistory().length, 15)
   stored = 'invalid'
   assert.deepEqual(loadHistory(), [])
+})
+
+test('provider selection sends a name and never needs a client-side API key', () => {
+  for (const provider of ['groq', 'ollama']) {
+    const data = makeRequest([doc('a.txt')], 'How?', 'semantic', provider)
+    assert.equal(data.get('provider'), provider)
+    assert.equal(data.get('use_model'), 'true')
+    assert.deepEqual([...data.keys()], ['files','question','engine','use_model','provider'])
+  }
 })

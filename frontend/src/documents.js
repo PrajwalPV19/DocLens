@@ -18,12 +18,13 @@ export function addFiles(current, incoming) {
   return [...files.values()]
 }
 
-export function makeRequest(files, question, engine, generate) {
+export function makeRequest(files, question, engine, provider) {
   const data = new FormData()
   files.forEach(file => data.append('files', file))
   data.set('question', question.trim())
   data.set('engine', engine)
-  data.set('use_model', String(generate))
+  data.set('use_model', String(provider !== 'search'))
+  if (provider !== 'search') data.set('provider', provider)
   return data
 }
 

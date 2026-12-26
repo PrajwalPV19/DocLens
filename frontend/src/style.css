@@ -145,10 +145,10 @@ dialog::backdrop { background: #111b3d40; backdrop-filter: blur(5px) }
 .panel-top > svg { color: var(--blue); width: 21px }
 .panel p, .empty, .confirm { color: var(--muted); font-size: 14px }
 .setting { width: 100%; justify-content: space-between; text-align: left; font-size: 15px; font-weight: 600; margin: 22px 0 8px }
-.track { flex: none; background: #8a91a8; border-radius: 12px; width: 40px; padding: 3px }
-.track span { display: block; background: white; border-radius: 50%; width: 17px; height: 17px; transition: transform .15s }
-[aria-checked=true] .track { background: var(--blue) }
-[aria-checked=true] .track span { transform: translateX(17px) }
+.setting select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--blue); font-size: 14px }
+.cloud-note, .panel .setup { font-size: 13px; color: #424e75; border-radius: 10px; background: #f1f4ff; text-align: left; padding: 8px 10px; margin: 0 0 12px; width: 100% }
+.cloud-note strong { color: var(--blue); margin-right: 6px }
+.panel .setup { margin-top: 10px; overflow-wrap: anywhere }
 .empty { display: flex; flex-direction: column; align-items: center; padding: 40px 0; gap: 14px }
 .history-list { margin: 15px -10px; max-height: 45svh; overflow: auto }
 .history-item { font-size: 15px; text-align: left; width: 100%; padding: 12px 10px; border-radius: 10px; justify-content: space-between }

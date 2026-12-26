@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, ChevronDown, Clock3, FileText, History, Settings2, Trash2, X } from 'lucide-react'
 
-export function Panel({ kind, close, generate, setGenerate, history, onSelect, clear }) {
+export function Panel({ kind, close, provider, setProvider, groqReady, history, onSelect, clear }) {
   const dialog = useRef(null)
   const [confirm, setConfirm] = useState(false)
   useEffect(() => {
@@ -20,14 +20,19 @@ export function Panel({ kind, close, generate, setGenerate, history, onSelect, c
           <button className="icon" aria-label="Close" onClick={close}><X /></button>
         </div>
         {kind === 'settings' ? <>
-          <button className="setting row" role="switch" aria-checked={generate}
-            onClick={() => setGenerate(!generate)}>
-            Generate answers with Ollama
-            <span className="track"><span /></span>
-          </button>
-          <p>{generate
-            ? 'DocLens asks your local Ollama model for a cited answer. If it is unavailable, you can still read the matching passages.'
-            : 'Search only. DocLens will show relevant passages without calling Ollama.'}</p>
+          <label className="setting row">Answer mode
+            <select value={provider} onChange={e => setProvider(e.target.value)}>
+              <option value="search">Search only</option>
+              <option value="groq" disabled={!groqReady}>Groq · Cloud</option>
+              <option value="ollama">Ollama · Local</option>
+            </select>
+          </label>
+          <p>{provider === 'groq'
+            ? 'Groq receives the current question and up to four matching passages. These may contain sensitive text. Choose Search only to keep the passages on this server.'
+            : provider === 'ollama'
+              ? 'The local Ollama service generates a cited answer from matching passages.'
+              : 'Show matching passages without calling a language model.'}</p>
+          {!groqReady && <p className="setup">To enable Groq, set GROQ_API_KEY on the backend, restart it and refresh this page.</p>}
           <h3>Document limits</h3>
           <p>Up to 5 text-based PDF, DOCX or TXT files, 5 MB each. Run OCR on scanned pages first.</p>
           <h3>What stays in this tab?</h3>
@@ -84,7 +89,8 @@ export function Result({ turn, dismiss }) {
     <article className="result">
       <div className="row result-top">
         <span className="kind">{generated ? <Check size={16} /> : <FileText size={16} />}
-          {generated ? 'Generated answer' : 'Search results'}</span>
+          {generated ? 'Generated answer' : 'Search results'}
+          {generated && r.provider && (r.provider === 'groq' ? ' · Groq' : ' · Ollama')}</span>
         <button className="icon" aria-label="Dismiss result" onClick={dismiss}><X size={18} /></button>
       </div>
       <h2>{q}</h2>

@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const proxy = { '/ask': 'http://127.0.0.1:8000', '/sample': 'http://127.0.0.1:8000' }
+const api = 'http://127.0.0.1:8000'
+const proxy = { '/ask': api, '/sample': api, '/config': api }
 
 export default defineConfig({
   plugins: [react()],

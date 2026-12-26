@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp, ArrowUpRight, ChevronDown, FileText, History, LoaderCircle, Paperclip,
   Plus, Settings2, Square, UploadCloud, X,
@@ -12,7 +12,16 @@ export default function App() {
   const [files, setFiles] = useState([])
   const [question, setQuestion] = useState('')
   const [engine, setEngine] = useState('semantic')
-  const [generate, setGenerate] = useState(true)
+  const [provider, setProvider] = useState('search')
+  const [groqReady, setGroqReady] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/config', { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.json())
+      .then(config => setGroqReady(config.groq_configured === true))
+      .catch(() => {}) // Search and Ollama remain available without cloud configuration.
+    return () => controller.abort()
+  }, [])
   const [history, setHistory] = useState(loadHistory)
   const [turn, setTurn] = useState(null)
   const [panel, setPanel] = useState('')
@@ -99,7 +108,7 @@ export default function App() {
     setBusy('search')
     try {
       const response = await fetch('/ask', {
-        method: 'POST', body: makeRequest(files, question, engine, generate), signal: controller.signal,
+        method: 'POST', body: makeRequest(files, question, engine, provider), signal: controller.signal,
       })
       const r = await response.json()
       if (!response.ok) {
@@ -158,6 +167,10 @@ export default function App() {
               </button>
             </div>)}
           </div>}
+          {provider === 'groq' && <button type="button" className="cloud-note"
+            onClick={() => setPanel('settings')} disabled={!!busy}>
+            <strong>Groq</strong> Your question and matching passages will be sent to Groq.
+          </button>}
           <textarea ref={questionBox} aria-label="Your question" rows="2" maxLength="500"
             placeholder="What would you like to know?" value={question} disabled={!!busy}
             onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files) } }}
@@ -200,8 +213,8 @@ export default function App() {
         </section>}
       </main>
       {drag && <div className="drop"><UploadCloud size={42} />Drop files here</div>}
-      {panel && <Panel kind={panel} close={() => setPanel('')} generate={generate}
-        setGenerate={setGenerate} history={history} onSelect={show}
+      {panel && <Panel kind={panel} close={() => setPanel('')} provider={provider}
+        setProvider={setProvider} groqReady={groqReady} history={history} onSelect={show}
         clear={() => { save([]); setTurn(null); setPanel('') }} />}
     </div>
   )
