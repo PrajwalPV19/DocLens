@@ -8,3 +8,7 @@ dist/
 .DS_Store
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+hosted/wrangler.jsonc

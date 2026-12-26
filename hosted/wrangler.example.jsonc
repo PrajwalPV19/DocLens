@@ -1,0 +1,14 @@
+{
+  "name": "doclens",
+  "main": "./dist/server/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./dist/client", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "doclens-usage",
+      "database_id": "replace-with-your-d1-database-id",
+      "migrations_dir": "./drizzle"
+    }
+  ]
+}

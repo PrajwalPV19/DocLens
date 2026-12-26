@@ -2,7 +2,20 @@
 
 **Ask a question about your files, then check the passage behind the answer.** DocLens is a retrieval-augmented generation (RAG) app for PDF, DOCX and TXT documents. Compare semantic search with keyword search, or use Groq or local Ollama to turn the retrieved passages into an answer with numbered citations.
 
-[Quick start](#quick-start) · [Try the demo](#try-the-demo) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests) · [Troubleshooting](#troubleshooting)
+[**Live demo**](https://doclens-pv19.cheerfulrobin32.chatgpt.site) · [Public app source](hosted/) · [Local setup](#quick-start) · [Try the demo](#try-the-demo) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests) · [Troubleshooting](#troubleshooting)
+
+## Try it on your phone or laptop
+
+Open [DocLens](https://doclens-pv19.cheerfulrobin32.chatgpt.site), tap **Try a sample document** and send the prefilled question. Tap **[1]** to read the evidence. No installation or account is needed.
+
+| Version | Retrieval | Answers | Best for |
+| --- | --- | --- | --- |
+| [Public web app](hosted/) | Browser-based keyword search or MiniLM | Groq or search only | Trying DocLens from a modern mobile or desktop browser |
+| [Python application](app.py) | FastAPI, FAISS, MiniLM or TF-IDF | Local Ollama, Groq or search only | Running locally and comparing retrieval techniques |
+
+The public app starts with **Groq** enabled. The question and up to four excerpts go to Groq and may include the full text of a short document. Select **Settings → Search only** before handling private files. Shared limits apply to AI requests. See the [web hosting guide](hosted/README.md) for architecture, privacy and deployment details.
+
+The following example and setup instructions cover the Python application.
 
 ## A question in different words
 
@@ -67,6 +80,17 @@ python app.py
 ```
 
 Open [DocLens](http://127.0.0.1:8000) in your browser. Press **Ctrl+C** in the terminal to stop the server.
+
+### Optional Docker setup for the Python app
+
+From the repository root:
+
+```sh
+docker build -t doclens .
+docker run --rm -p 127.0.0.1:8000:8000 doclens
+```
+
+For Groq, add `--env-file .env` before the image name after configuring the key below. A hosted Python service can supply `PORT` and `GROQ_API_KEY` at runtime. Keep this container private or behind authenticated access and rate limits. The public demo uses the separate [hosted app](hosted/), which has built-in generation limits.
 
 ### Frontend development
 
@@ -181,7 +205,7 @@ python check_model.py
 
 ## Data handling and limits
 
-DocLens is a **single-user localhost demo** for trusted documents. It has no authentication or per-user isolation. Keep it on the loopback interface.
+The Python app is a **single-user localhost demo** for trusted documents. It has no authentication or per-user isolation. Keep it on the loopback interface.
 
 - The browser stores the last 15 questions, responses, filenames and evidence in the tab's `sessionStorage`. **Clear history** removes those entries. Ask self-contained questions because earlier turns are excluded from the prompt.
 - Uploads may use temporary disk storage. Restarting the server clears the in-memory passage and index cache. Reselect files after refreshing the page.
